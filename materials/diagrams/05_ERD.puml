@@ -1,0 +1,130 @@
+@startuml ERD
+title ERD: данные ключевого сценария AI-тьютора
+hide circle
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 60
+
+entity "course\nкурс в пилоте" as course {
+  * course_id : uuid <<PK>>
+  --
+  * lms_course_id : varchar(64) <<UK>>
+  * title : varchar(255)
+  * tutor_enabled : boolean
+  * starts_on : date
+  * ends_on : date
+}
+
+entity "consent\nсогласие студента" as consent {
+  * consent_id : uuid <<PK>>
+  --
+  * course_id : uuid <<FK>>
+  * lms_user_id : varchar(64)
+  * policy_version : varchar(16)
+  * granted_at : timestamp
+    revoked_at : timestamp
+}
+
+entity "material\nматериал курса" as material {
+  * material_id : uuid <<PK>>
+  --
+  * course_id : uuid <<FK>>
+  * lms_material_id : varchar(64) <<UK>>
+  * title : varchar(255)
+  * material_type : varchar(16)
+  * is_closed : boolean
+  * current_version : integer
+  * status : varchar(16)
+  * updated_at : timestamp
+}
+
+entity "material_fragment\nфрагмент для поиска" as fragment {
+  * fragment_id : uuid <<PK>>
+  --
+  * material_id : uuid <<FK>>
+  * version : integer
+  * seq_no : integer
+  * text : text
+  * anchor : varchar(255)
+  * is_active : boolean
+}
+
+entity "dialog\nдиалог студента" as dialog {
+  * dialog_id : uuid <<PK>>
+  --
+  * course_id : uuid <<FK>>
+  * consent_id : uuid <<FK>>
+  * lms_user_id : varchar(64)
+  * started_at : timestamp
+    deleted_at : timestamp
+}
+
+entity "message\nсообщение" as message {
+  * message_id : uuid <<PK>>
+  --
+  * dialog_id : uuid <<FK>>
+  * author : varchar(8)
+  * text : text
+    mode : varchar(16)
+  * created_at : timestamp
+}
+
+entity "message_source\nссылка ответа" as msrc {
+  * message_id : uuid <<PK, FK>>
+  * fragment_id : uuid <<PK, FK>>
+  --
+  * rank : smallint
+}
+
+entity "feedback\nоценка / отметка ошибки" as feedback {
+  * feedback_id : uuid <<PK>>
+  --
+  * message_id : uuid <<FK>>
+  * author_lms_user_id : varchar(64)
+  * author_role : varchar(16)
+  * feedback_type : varchar(16)
+    comment : text
+  * created_at : timestamp
+}
+
+entity "escalation\nпередача человеку" as escalation {
+  * escalation_id : uuid <<PK>>
+  --
+  * message_id : uuid <<FK, UK>>
+  * reason : varchar(16)
+  * status : varchar(16)
+    assignee_lms_user_id : varchar(64)
+    answer_text : text
+  * created_at : timestamp
+    answered_at : timestamp
+}
+
+entity "audit_event\nжурнал (append-only)" as audit {
+  * event_id : bigint <<PK>>
+  --
+  * occurred_at : timestamp
+  * actor_lms_user_id : varchar(64)
+  * actor_role : varchar(16)
+  * action : varchar(32)
+    course_id : uuid
+    object_type : varchar(32)
+    object_id : uuid
+    details : jsonb
+}
+
+course ||--o{ consent
+course ||--o{ material
+material ||--|{ fragment
+course ||--o{ dialog
+consent ||--o{ dialog
+dialog ||--|{ message
+message ||--o{ msrc
+fragment ||--o{ msrc
+message ||--o{ feedback
+message ||--o| escalation
+
+note bottom of audit
+  Отдельное хранилище: внешних ключей нет,
+  записи только добавляются (NFR-02)
+end note
+@enduml

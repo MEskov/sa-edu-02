@@ -1,0 +1,68 @@
+@startuml sequence_question
+title To-be: студент задаёт вопрос по материалам курса и получает ответ со ссылкой\n(вариант 1 C2: тьютор — отдельный сервис)
+autonumber
+hide footbox
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 260
+
+actor "Студент" as S
+participant "Виджет тьютора\n(в странице LMS)" as W
+participant "Tutor API" as API
+database "БД тьютора" as DB
+participant "LMS API" as LMS
+database "Поисковый индекс" as IDX
+participant "LLM-провайдер" as LLM
+database "Audit log" as AUD
+participant "Панель\nсотрудника" as P
+actor "Ассистент" as A
+
+note over S, API
+  Предусловие: студент вошёл в LMS через SSO
+  и ранее дал согласие (consent) на работу с тьютором
+end note
+
+S -> W: Вводит вопрос
+W -> API: [sync, REST] POST /questions\n{session_token, course_id, question_text}
+API -> DB: [sync] найти активное согласие\n{lms_user_id, course_id}
+DB --> API: {consent_id, policy_version}
+API -> DB: [sync] сохранить вопрос: message\n{dialog_id, author = student, text}
+API -> LMS: [sync, REST] GET /access\n{lms_user_id, course_id}; кэш ≤ 5 мин
+
+alt Права получены
+  LMS --> API: {role, group_id, available_material_ids[],\nassignment_material_ids[]}
+  API -> IDX: [sync] search(question_text, filter:\nmaterial_id ∈ available, is_active = true)
+  IDX --> API: top-5 фрагментов\n{fragment_id, material_id, version, text, anchor, score}
+
+  alt Основной сценарий: релевантные фрагменты найдены
+    API -> API: Guardrails: убрать ПДн из запроса;\nрежим hint_only, если фрагменты из assignment_material_ids
+    API -> LLM: [sync, HTTPS] {вопрос без ПДн, фрагменты, режим}\nтаймаут 20 с; при сбое — как отклонение 2
+    LLM --> API: {answer_text, cited_fragment_ids[]}
+    API -> API: Проверка ответа: ≥ 1 ссылка на фрагмент,\nнет готового решения задания
+    API -> DB: [sync] сохранить ответ: message {author = tutor, mode}\n+ message_source {fragment_id, rank}
+    API -> AUD: [sync] audit_event: question\n{lms_user_id, course_id, material_ids, occurred_at}
+    API --> W: {message_id, answer_text, sources[{title, anchor}]}
+    W --> S: Ответ со ссылками на разделы материалов
+
+  else Отклонение 2: релевантных фрагментов нет (score ниже порога) — ручная обработка
+    API -> DB: [sync] сохранить ответ: message\n{author = tutor, mode = no_source}
+    API -> AUD: [sync] audit_event: question\n{lms_user_id, course_id, material_ids = []}
+    API --> W: «В материалах курса ответа нет»\n+ «передать ассистенту»
+    W --> S: Ответ без источника
+    S -> W: Нажимает «передать ассистенту»
+    W -> API: [sync, REST] POST /escalations\n{message_id вопроса, reason = no_source}
+    API -> DB: [sync] создать escalation {status = new}
+    API --> W: «Вопрос передан ассистенту»
+    A -> P: Берёт вопрос из очереди, пишет ответ
+    P -> API: [sync, REST] PATCH /escalations/{id}\n{answer_text, status = answered}
+    API -> DB: [sync] обновить escalation
+    note right of W: Ответ ассистента студент видит в виджете\n(уведомления — после пилота)
+  end
+
+else Отклонение 1: LMS API недоступен или нет ответа за 3 с
+  LMS --x API: ошибка / таймаут
+  API -> AUD: [sync] audit_event: access_check_failed\n{lms_user_id, course_id, occurred_at}
+  API --> W: «Не могу проверить доступ, ответ не выдан»\n+ кнопка «спросить ассистента»
+  W --> S: Сообщение об ошибке
+  note right of API: fail closed: без проверки прав\nматериалы не используются
+end
+@enduml

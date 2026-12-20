@@ -1,0 +1,29 @@
+@startuml C2_variant2
+!include <C4/C4_Container>
+LAYOUT_TOP_DOWN()
+
+title C2, вариант 2 (альтернатива): тьютор — модуль внутри LMS
+
+Person(student, "Студент", "")
+Person(staffp, "Преподаватель, ассистент", "")
+Person(security, "ИБ / legal", "")
+
+System_Boundary(b, "LMS (доработка)") {
+  Container(ui, "UI LMS + блок «AI-тьютор»", "Web LMS", "Чат на странице курса, раздел для преподавателя")
+  Container(module, "Модуль AI-тьютора", "Плагин / модуль LMS", "Согласия, вызов LLM, guardrails, эскалации")
+  Container(core, "Ядро LMS", "Существующее", "Роли, группы, материалы, полнотекстовый поиск")
+  ContainerDb(lmsdb, "БД LMS", "Существующая + новые таблицы", "Материалы; согласия, диалоги, эскалации, аудит")
+}
+
+System_Ext(llm, "LLM-провайдер", "Внешний API")
+
+Rel(student, ui, "Вопрос / ответ", "sync, HTTPS")
+Rel(staffp, ui, "Эскалации, отметки ошибок", "sync, HTTPS")
+Rel(ui, module, "Вопрос / ответ + ссылки", "sync, внутренний вызов")
+Rel(module, core, "Права и поиск по материалам", "sync, внутренний вызов")
+Rel(core, lmsdb, "Материалы и права", "sync")
+Rel(module, lmsdb, "Согласия, диалоги, аудит", "sync")
+Rel(module, llm, "Вопрос без ПДн + найденные фрагменты", "sync, HTTPS; fallback: эскалация")
+Rel(security, lmsdb, "Выгрузка аудита", "manual, по запросу")
+
+@enduml

@@ -1,0 +1,38 @@
+@startuml C2_variant1
+!include <C4/C4_Container>
+LAYOUT_LEFT_RIGHT()
+
+title C2, вариант 1 (выбран): тьютор — отдельный сервис рядом с LMS
+
+Person(student, "Студент", "")
+Person(staffp, "Преподаватель, ассистент", "")
+Person(security, "ИБ / legal", "")
+
+System_Boundary(b, "AI-тьютор курса") {
+  Container(widget, "Виджет тьютора", "Web, встраивается в страницу курса LMS", "Чат, согласие, «не помогло», «спросить ассистента»")
+  Container(staff, "Панель сотрудника", "Web", "Очередь эскалаций, отметки ошибок, статистика")
+  Container(api, "Tutor API", "Backend-сервис", "Согласия, проверка прав, поиск, guardrails (задания, ПДн), вызов LLM, эскалации")
+  Container(indexer, "Индексатор материалов", "Backend-сервис", "Режет материалы на фрагменты, исключает закрытые, ведёт версии")
+  ContainerDb(index, "Поисковый индекс", "Векторный поиск + метаданные", "Фрагменты с курсом, материалом, версией")
+  ContainerDb(db, "БД тьютора", "Реляционная БД", "Согласия, диалоги, эскалации, отзывы")
+  ContainerDb(audit, "Audit log", "Append-only хранилище", "События доступа и согласий, 1 год")
+}
+
+System_Ext(lms, "LMS", "SSO, роли и группы, материалы")
+System_Ext(llm, "LLM-провайдер", "Внешний API")
+
+Rel(student, widget, "Вопрос, согласие, оценка ответа", "sync, HTTPS")
+Rel(staffp, staff, "Ответы на эскалации, отметки ошибок", "sync, HTTPS")
+Rel(security, audit, "Выгрузка журнала", "manual, по запросу")
+Rel(widget, api, "Вопрос + токен сессии / ответ + ссылки", "sync, REST")
+Rel(staff, api, "Эскалации, отметки, статистика", "sync, REST")
+Rel(api, lms, "Токен и права: роль, группа, доступные материалы", "sync, REST; кэш ≤ 5 мин; fallback: отказ")
+Rel(lms, indexer, "Материал опубликован / изменён / снят", "async, webhook; fallback: batch раз в час")
+Rel(indexer, lms, "Текст и метаданные материала", "sync, REST")
+Rel(indexer, index, "Фрагменты + версия", "sync")
+Rel(api, index, "Поиск с фильтром по доступным материалам", "sync")
+Rel(api, llm, "Вопрос без ПДн + фрагменты + режим", "sync, HTTPS; таймаут 20 с; fallback: эскалация")
+Rel(api, db, "Согласия, сообщения, эскалации, отзывы", "sync")
+Rel(api, audit, "События доступа", "sync; fallback: запрос не обслуживается")
+
+@enduml

@@ -1,0 +1,30 @@
+@startuml C1_context
+!include <C4/C4_Context>
+LAYOUT_LEFT_RIGHT()
+AddElementTag("out", $bgColor="#ffffff", $fontColor="#777777", $borderColor="#999999", $borderStyle=DashedLine(), $legendText="вне MVP")
+AddRelTag("out", $textColor="#777777", $lineColor="#999999", $lineStyle=DashedLine())
+
+title C1. Контекст: AI-тьютор по учебному курсу (пилот на одном курсе)
+
+Person(student, "Студент", "Задаёт вопросы по курсу, даёт согласие на обработку диалогов")
+Person(teacher, "Преподаватель", "Проверяет ответы, отмечает ошибки, видит статистику")
+Person(assistant, "Ассистент", "Отвечает на вопросы, переданные тьютором")
+Person(security, "ИБ / legal", "Аудит доступа и согласий")
+
+System(tutor, "AI-тьютор курса", "Отвечает только по материалам курса и только в рамках прав студента")
+
+System_Ext(lms, "LMS", "SSO, роли и группы, материалы курса и их версии")
+System_Ext(llm, "LLM-провайдер", "Генерация ответа; без ПДн, без обучения на данных")
+System_Ext(grades, "Система оценок", "Тьютор не читает: чувствительные данные", $tags="out")
+System_Ext(notify, "Сервис уведомлений", "Push/email о статусе эскалации", $tags="out")
+
+Rel(student, tutor, "Вопрос, согласие / ответ со ссылками", "sync, HTTPS")
+Rel(teacher, tutor, "Отметки ошибок / статистика", "sync, HTTPS")
+Rel(assistant, tutor, "Ответы на эскалации", "sync, HTTPS")
+Rel(security, tutor, "Выгрузка audit log", "manual, по запросу")
+Rel(tutor, lms, "Права и материалы", "sync + async")
+Rel(tutor, llm, "Обезличенный запрос / ответ", "sync, HTTPS")
+Rel(tutor, grades, "вне MVP", $tags="out")
+Rel(tutor, notify, "после пилота", $tags="out")
+
+@enduml
