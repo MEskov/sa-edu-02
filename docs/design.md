@@ -24,7 +24,7 @@ flowchart LR
     api -->|вопрос + фрагменты| llm["Имитация LLM<br/>собирает ответ из фрагмента"]
 ```
 
-Виджет, панель сотрудника, Tutor API и SQLite — одно приложение на ноутбуке. LMS и LLM — имитации внешних систем внутри того же приложения или рядом с ним.
+Виджет, панель сотрудника, Tutor API и SQLite — одно приложение на ноутбуке. Имитации LMS и LLM работают внутри него же.
 
 В полной версии ([ОМ2](../materials/om1-om2-edu-02.pdf)) материалы попадают в отдельный поисковый индекс по событиям из LMS. Для прототипа фрагменты загружаются в SQLite из [демо-данных](acceptance.md#данные-для-показа) при первом запуске, а поиск идёт по ключевым словам фрагмента.
 
@@ -87,7 +87,7 @@ sequenceDiagram
 | `material` | Материалы курса | `id`, `title`, `type` (lecture / assignment / solution / info), `is_closed` |
 | `fragment` | Разделы материалов для поиска | `id`, `material_id`, `section`, `text`, `keywords` |
 | `consent` | Согласие студента | `user_id`, `course_id`, `policy_version`, `granted_at` |
-| `message` | Вопросы и ответы | `id`, `user_id`, `author` (student / tutor), `text`, `mode` (normal / hint / no_source), `fragment_id`, `created_at` |
+| `message` | Вопросы и ответы | `id`, `user_id`, `author` (student / tutor), `text`, `mode` (normal / hint_only / no_source), `fragment_id`, `created_at` |
 | `escalation` | Вопросы, переданные ассистенту | `id`, `message_id`, `status` (new / answered), `answer_text`, `created_at` |
 | `audit_event` | Журнал, только добавление | `occurred_at`, `user_id`, `action`, `material_ids`, `details` |
 
