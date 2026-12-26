@@ -22,3 +22,8 @@
 
 - [ОМ1 и ОМ2 одним PDF](materials/om1-om2-edu-02.pdf)
 - [Исходники диаграмм ОМ2](materials/diagrams/): C1, два варианта C2, sequence и ERD на PlantUML, SQL-схема
+
+## Приёмка и бриф
+
+- [Приёмка прототипа](docs/acceptance-review.md): критичные ошибки, чек-лист, три решения
+- [Бриф для нового продакта](docs/brief.md)
